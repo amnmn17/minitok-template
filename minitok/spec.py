@@ -72,5 +72,114 @@ def load_spec(source: str | Path) -> TokenSpec:
     Returns a TokenSpec preserving the declared order (order defines
     priority for maximal-munch tie-breaking: earlier = higher priority).
     """
-    # TODO(PART A1): implement
-    raise NotImplementedError("load_spec is not implemented yet (Part A1)")
+    #get the text, from a JSON string or from a file path
+    text = str(source)
+    if isinstance(source, Path) or not text.lstrip().startswith("{"):
+        text = Path(source).read_text()
+
+    # Check valid JSON
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as e:
+        raise SpecError(f"malformed JSON: {e}")
+
+    # Check "tokens" must exist and be a non-empty list
+    if not isinstance(data, dict):
+        raise SpecError("spec must be a JSON object with a 'tokens' list")
+    items = data.get("tokens")
+    if not isinstance(items, list) or len(items) == 0:
+        raise SpecError("missing or empty 'tokens' list")
+
+    tokens = []
+    seen_names = set()
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise SpecError(f"token #{i} must be an object")
+        name = item.get("name")
+        regex = item.get("regex")
+        skip = item.get("skip", False)
+
+        if not isinstance(name, str) or name == "":
+            raise SpecError(f"token #{i} has no valid 'name'")
+        if not isinstance(regex, str):
+            raise SpecError(f"token '{name}' has no valid 'regex'")
+        if not isinstance(skip, bool):
+            raise SpecError(f"token '{name}': 'skip' must be true or false")
+
+        # Check duplicate names
+        if name in seen_names:
+            raise SpecError(f"duplicate token name '{name}'")
+        seen_names.add(name)
+
+        # Checks look inside the regex
+        _check_regex(name, regex)
+
+        tokens.append(TokenClass(name=name, regex=regex, skip=skip))
+
+    return TokenSpec(tokens=tokens)
+
+
+_SHORTHANDS = {"letter", "digit"}
+
+
+def _check_regex(name: str, regex: str) -> None:
+    """Static checks on one regex. Raises SpecError on the first problem."""
+    # Check empty regex
+    if regex == "":
+        raise SpecError(f"token '{name}': empty regex")
+
+    depth = 0
+    prev = None  # previous significant character: "(" , "|" , or other
+    i = 0
+    while i < len(regex):
+        ch = regex[i]
+
+        if ch == "\\":
+            # an escaped character is a literal; skip it
+            if i + 1 >= len(regex):
+                raise SpecError(f"token '{name}': dangling backslash")
+            prev = "lit"
+            i += 2
+            continue
+
+        # Check shorthand classes like <digit>
+        if ch == "<":
+            j = i + 1
+            while j < len(regex) and (regex[j].isalpha() or regex[j] == "_"):
+                j += 1
+            if j > i + 1 and j < len(regex) and regex[j] == ">":
+                word = regex[i + 1:j]
+                if word not in _SHORTHANDS:
+                    raise SpecError(
+                        f"token '{name}': unknown shorthand <{word}>")
+                prev = "lit"
+                i = j + 1
+                continue
+            # otherwise "<" is just a literal character
+
+        # Check balanced parentheses
+        if ch == "(":
+            depth += 1
+            prev = "("
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                raise SpecError(f"token '{name}': unbalanced ')'")
+            # Check "()" or "|)" means an empty part, so it can match ""
+            if prev in ("(", "|"):
+                raise SpecError(f"token '{name}': empty group or branch")
+            prev = "lit"
+        elif ch == "|":
+            # Check "(|" , "||" or a leading "|" means an empty branch
+            if prev in (None, "(", "|"):
+                raise SpecError(f"token '{name}': empty branch before '|'")
+            prev = "|"
+        else:
+            prev = "lit"
+        i += 1
+
+    if depth != 0:
+        raise SpecError(f"token '{name}': unbalanced '('")
+    # Check a trailing "|" means an empty branch
+    if prev == "|":
+        raise SpecError(f"token '{name}': empty branch after '|'")
