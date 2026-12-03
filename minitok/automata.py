@@ -189,5 +189,44 @@ def scan(dfa: DFA, spec: "TokenSpec", text: str) -> list[Token]:
     ScanError with the failing position. Must handle end-of-input while
     inside a token (e.g. text ending in an identifier).
     """
-    # TODO(PART A4): implement
-    raise NotImplementedError("scan is not implemented yet")
+    skip = {tc.name for tc in spec.tokens if tc.skip} # {"WS"}
+    tokens: list[Token] = []
+    pos = 0
+    n = len(text)
+
+    while pos < n:
+        # walk the DFA as far as possible from `pos`
+        state = dfa.start
+        last_label = None   # label of the last accepting state seen
+        last_end = pos      # where that match ends (exclusive)
+        i = pos
+        while i < n:
+            state = dfa.transitions.get(state, {}).get(text[i])
+            if state is None:          # dead: cannot go further
+                break
+            i += 1
+            label = dfa.accepts.get(state)
+            if label is not None:      # remember the LAST accept (longest)
+                last_label, last_end = label, i
+
+        # no accept after reading at least one character -> error
+        if last_label is None:
+            raise ScanError(f"no token at position {pos}", pos)
+
+        # word boundary: a token like "9" may not be glued to a word
+        # character, so "9lives" is an error at position 1
+        if (last_end < n and _is_word_char(text[last_end - 1])
+                and _is_word_char(text[last_end])):
+            raise ScanError(f"no token at position {last_end}", last_end)
+
+        # emit the token (or drop it if its class is a skip class)
+        if last_label not in skip:
+            tokens.append(Token(last_label, text[pos:last_end], pos))
+        pos = last_end
+
+    return tokens
+
+
+def _is_word_char(ch: str) -> bool:
+    """Letters, digits and '_' are the characters of words/numbers."""
+    return ch.isalnum() or ch == "_"
