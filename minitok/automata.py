@@ -67,9 +67,12 @@ class DFA:
 
     def simulate(self, s: str) -> str | None:
         """Return the accepting label for s, or None if rejected/incomplete."""
-        # TODO(PART A3): implement
-        raise NotImplementedError("DFA.simulate is not implemented yet")
-
+        state = self.start
+        for ch in s:
+            state = self.transitions.get(state, {}).get(ch)
+            if state is None:  # missing arrow = dead state -> reject
+                return None
+        return self.accepts.get(state)
 
 @dataclass
 class Token:
@@ -100,12 +103,50 @@ def determinize(nfa: NFA, label_of: dict[int, str], priority: list[str]) -> DFA:
     priority: token-class names from highest to lowest priority; when a
     DFA state contains several labeled NFA accept states, keep the label
     with the highest priority (this implements tie-breaking).
+
     Transitions must be total over `nfa.alphabet` (use a dead state -1 or
     omit transitions to it consistently and document your choice).
-    """
-    # TODO(PART A3): implement
-    raise NotImplementedError("determinize is not implemented yet")
 
+    Design choice: transitions to the dead state (the empty set of NFA
+    states) are OMITTED. A missing arrow means "dead": DFA.simulate and
+    scan treat it as reject / stop.
+    """
+
+
+
+
+
+    rank = {name: i for i, name in enumerate(priority)}  # smaller = higher
+
+    start_set = frozenset(eps_closure(nfa, {nfa.start}))
+    ids = {start_set: 0}          # NFA-state set -> DFA state number
+    todo = [start_set]            # DFA states not processed yet
+    dfa = DFA(states={0}, alphabet=set(nfa.alphabet), start=0)
+
+    while todo:
+        current = todo.pop()
+        cur_id = ids[current]
+
+        # label: highest-priority token among the NFA accepts inside
+        labels = [label_of[q] for q in current if q in label_of]
+        if labels:
+            dfa.accepts[cur_id] = min(labels, key=lambda n: rank[n])
+
+        # one arrow per symbol (Sipser: delta'(R, a) = E(union of delta(r, a)))
+        for ch in sorted(nfa.alphabet):
+            moved = set()
+            for q in current:     #for r in R
+                moved |= nfa.transitions.get(q, {}).get(ch, set())
+            if not moved:
+                continue  # dead state: omitted
+            target = frozenset(eps_closure(nfa, moved))
+            if target not in ids:  # a new DFA state
+                ids[target] = len(ids)
+                dfa.states.add(ids[target])
+                todo.append(target)
+            dfa.transitions.setdefault(cur_id, {})[ch] = ids[target]
+
+    return dfa
 
 def build_token_dfa(spec: "TokenSpec") -> DFA:
     """Compile every token class of the spec into one combined DFA.
@@ -114,9 +155,30 @@ def build_token_dfa(spec: "TokenSpec") -> DFA:
     NFAs with a new start state and epsilon edges, then determinize with
     per-class labels and spec-order priority.
     """
-    # TODO(PART A3): implement
-    raise NotImplementedError("build_token_dfa is not implemented yet")
+    from .regex_compiler import compile_regex  #to avoid a circular import
 
+    big = NFA(start=0, states={0})   # state 0 = the new common start state
+    label_of: dict[int, str] = {}
+    offset = 1                       # next free state number
+
+    for tc in spec.tokens:
+        part = compile_regex(tc.regex)
+        # renumber: add `offset` to every state, so numbers never clash
+        for q in part.states:
+            big.states.add(q + offset)
+        for q, arrows in part.transitions.items():
+            for sym, targets in arrows.items():
+                big.transitions.setdefault(q + offset, {}).setdefault(
+                    sym, set()).update(t + offset for t in targets)
+        big.alphabet |= part.alphabet
+        # new start --eps--> start of this class
+        big.transitions.setdefault(0, {}).setdefault(EPS, set()).add(
+            part.start + offset)
+        for a in part.accepts:
+            label_of[a + offset] = tc.name
+        offset += len(part.states)
+
+    return determinize(big, label_of, spec.names)
 
 def scan(dfa: DFA, spec: "TokenSpec", text: str) -> list[Token]:
     """Tokenize `text` by repeated maximal munch from the DFA start state.

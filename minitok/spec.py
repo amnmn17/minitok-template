@@ -79,7 +79,7 @@ def load_spec(source: str | Path) -> TokenSpec:
 
     # Check valid JSON
     try:
-        data = json.loads(text)
+        data = json.loads(_keep_regex_escapes(text))
     except json.JSONDecodeError as e:
         raise SpecError(f"malformed JSON: {e}")
 
@@ -118,6 +118,27 @@ def load_spec(source: str | Path) -> TokenSpec:
 
     return TokenSpec(tokens=tokens)
 
+# Backslash escapes that JSON itself understands.
+_JSON_ESCAPES = set('"\\/bfnrtu')
+def _keep_regex_escapes(text: str) -> str:
+    """Double every backslash that is not a valid JSON escape (e.g. \\+),
+    so json.loads keeps it as one real backslash for the regex."""
+    out = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\" and i + 1 < len(text):
+            nxt = text[i + 1]
+            if nxt in _JSON_ESCAPES:      # valid JSON escape: copy both chars
+                out.append(ch + nxt)
+                i += 2
+                continue
+            out.append("\\\\")            # invalid escape: double the backslash
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 _SHORTHANDS = {"letter", "digit"}
 
