@@ -1,0 +1,53 @@
+=== Corpus ===
+size: 2265 bytes, 2253 characters
+
+                                 minitok    tiktoken
+vocabulary size                        6      100277
+tokens in corpus                     427         536
+different token strings              224         291
+characters per token                5.28        4.20
+
+minitok tokens per class: IDENT=317, PUNCT=48, OP=32, INT=22, FLOAT=4, UNKNOWN=4
+minitok UNKNOWN characters: ['😀', '🚀', '🇧', '🇭']
+
+=== Examples ===
+
+[common word] 'token'
+  minitok  (1): IDENT:token
+  tiktoken (1): 'token'
+
+[rare word] 'antidisestablishmentarianism'
+  minitok  (1): IDENT:antidisestablishmentarianism
+  tiktoken (6): 'ant' | 'idis' | 'establish' | 'ment' | 'arian' | 'ism'
+
+[long identifier] 'numberOfRegisteredStudentsInComputerScience'
+  minitok  (1): IDENT:numberOfRegisteredStudentsInComputerScience
+  tiktoken (6): 'numberOf' | 'Registered' | 'Students' | 'In' | 'Computer' | 'Science'
+
+[snake_case identifier] 'very_long_variable_name_for_testing'
+  minitok  (1): IDENT:very_long_variable_name_for_testing
+  tiktoken (6): 'very' | '_long' | '_variable' | '_name' | '_for' | '_testing'
+
+[integer] '1000000'
+  minitok  (1): INT:1000000
+  tiktoken (3): '100' | '000' | '0'
+
+[float] '3.14159'
+  minitok  (1): FLOAT:3.14159
+  tiktoken (4): '3' | '.' | '141' | '59'
+
+[year] '2026'
+  minitok  (1): INT:2026
+  tiktoken (2): '202' | '6'
+
+[emoji] '😀'
+  minitok  (1): UNKNOWN:😀
+  tiktoken (2): "b'\\xf0\\x9f\\x98'" | "b'\\x80'"
+
+[flag emoji] '🇧🇭'
+  minitok  (2): UNKNOWN:🇧 | UNKNOWN:🇭
+  tiktoken (6): "b'\\xf0\\x9f'" | "b'\\x87'" | "b'\\xa7'" | "b'\\xf0\\x9f'" | "b'\\x87'" | "b'\\xad'"
+
+[code line] 'total = 3.14 + x_1'
+  minitok  (5): IDENT:total | OP:= | FLOAT:3.14 | OP:+ | IDENT:x_1
+  tiktoken (10): 'total' | ' =' | ' ' | '3' | '.' | '14' | ' +' | ' x' | '_' | '1'

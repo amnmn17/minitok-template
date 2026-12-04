@@ -1,0 +1,26 @@
+total = 3.14 + x_1
+count = 0
+max_value = 1000
+rate = 0.075
+if total > max_value:
+    total = max_value
+while count < 10:
+    count = count + 1
+    total = total * 2
+average_score = total / count
+is_valid = total == 42
+numberOfRegisteredStudentsInComputerScience = 128
+print(total, count, average_score)
+items = [1, 2, 3, 4, 5]
+first = items[0]
+pi_approx = 22 / 7
+temperature_celsius = 36.6
+result = (total + 15) * 3
+year = 2026
+done = 1
+
+Tokenizers are the first step of every large language model. Before a neural network can read a sentence, the text is cut into small pieces called tokens. A hand-written lexer, like the one in this project, uses regular expressions: every token class is described by a pattern, the patterns are compiled into one finite automaton, and the scanner always takes the longest match. Common words such as the, model and token are easy for both kinds of tokenizer, but rare words like antidisestablishmentarianism, pneumonoultramicroscopic and floccinaucinihilipilification show the difference very clearly.
+
+Modern systems such as GPT-4 use byte pair encoding instead. The vocabulary is learned from a huge amount of text, so frequent words become a single token while unusual words are split into several subword pieces. Numbers such as 3.14159, 1000000 and 2026 are also split in interesting ways, and emoji such as 😀, 🚀 and 🇧🇭 are stored as several bytes. In this report I compare how my regular-expression tokenizer and the tiktoken cl100k_base encoding handle the same text, including long identifiers like numberOfRegisteredStudentsInComputerScience and very_long_variable_name_for_testing.
+
+The two approaches also differ in what they guarantee. A regular-expression tokenizer either recognizes every character or stops with an error, so its output is fully predictable: the same input always gives the same token classes, and the number of possible token types is tiny. A learned subword tokenizer never fails, because it can always fall back to single bytes, but its vocabulary has about one hundred thousand entries and it was shaped by statistics rather than by rules written by a person. Both read the text from left to right with a fixed table of states or merges, which is why they both feel finite-state.

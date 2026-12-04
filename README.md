@@ -19,7 +19,11 @@
 
 ## Tools used:
 - IntelliJ IDEA, Git/GitHub, Automatarium.
-- AI assistant : explain and helped me debug
+- AI assistant : 
+    - explain and helped me debug
+    - helped me write the Part B script (partb/compare.py) and the corpus
+
+
 
 ![DFA](docs/automatarium.png)
 Part of the token DFA (IDENT, INT, FLOAT) drawn in Automatarium.
