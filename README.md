@@ -1,3 +1,28 @@
+##  Ameena Saleh Mohsen — 202208719 
+## Design notes:
+### 1. Meaning of `*`
+- On a single letter or class (`a*`, `<digit>*`): one or more.
+- On a group `( )*`: zero or more.
+- Why: the tests need IDENT to accept a single letter like `x`.
+
+### 2. Escapes in the JSON spec
+- The test specs write `\+` and `\-`, which are not valid JSON.
+- Before `json.loads`, I double these backslashes so the regex gets `\+`.
+
+### 3. Dead state
+- I do not store arrows to the dead state.
+- A missing arrow means the DFA rejects.
+
+### 4. Number followed by a word
+- `9lives` gives an error at position 1, as the tests require.
+- A token that ends with a letter/digit cannot be followed by a letter/digit.
+
+## Tools used:
+- IntelliJ IDEA, Git/GitHub, Automatarium.
+- AI assistant : explain and helped me debug
+
+![DFA](docs/automatarium.png)
+Part of the token DFA (IDENT, INT, FLOAT) drawn in Automatarium.
 # minitok — ITCS317 Course Project: Regular Languages Meet LLMs
 
 > **Weight:** 5% of the course grade (100 pts + bonus)
